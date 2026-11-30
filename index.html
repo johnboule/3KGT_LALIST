@@ -87,6 +87,10 @@ main.anim .item,main.anim .ph{animation:rise .55s var(--ease-out-3) both;animati
 .meta{font:13px var(--mono);color:var(--muted);display:flex;flex-wrap:wrap;gap:4px 12px;align-items:center}
 .notes{margin:6px 0 0;color:var(--muted);white-space:pre-wrap;font-size:15px}
 .late{color:var(--pink)}
+.file{background:rgba(20,20,22,.45);border:1px solid var(--edge);color:var(--text);border-radius:10px;padding:5px 10px;font-size:13px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;transition:background .2s var(--ease-3)}
+.file:hover{background:rgba(255,255,255,.08)}
+.file small{color:var(--muted);font-family:var(--mono)}
+.file .rm{color:var(--pink);margin-left:6px}
 .tag{background:rgba(80,43,49,.75);color:var(--text);border:1px solid rgba(255,133,138,.15);font-weight:500;font-size:12.5px;padding:.35em .8em}
 .tag{transition:background .2s var(--ease-3),border-color .2s var(--ease-3),transform .35s var(--ease-spring-2)}
 .tag:hover{background:var(--badge);border-color:rgba(255,133,138,.4)}
@@ -199,6 +203,9 @@ body:not(.locked) #lock{display:none}
   </div>
   <fieldset class="mb-3"><legend class="form-label">Tags</legend><div class="chips" id="tagChips"></div></fieldset>
   <div class="mb-3"><label class="form-label" for="i-notes">Notes</label><textarea class="form-control" id="i-notes" name="notes" rows="4"></textarea></div>
+  <div class="mb-3"><label class="form-label" for="i-attach">Documents & fichiers <small>(factures, devis, PDF, photos… 25 Mo max chacun)</small></label>
+    <div class="d-flex flex-wrap gap-1 mb-2" id="i-filelist"></div>
+    <input class="form-control" id="i-attach" name="attach" type="file" multiple></div>
   <div class="d-flex flex-wrap gap-2 justify-content-end">
     <button type="button" class="btn btn-link btn-del" id="del">Supprimer</button>
     <button type="button" class="btn btn-ghost" id="done" data-kind="todo">Marquer fait ✓</button>
@@ -382,7 +389,7 @@ const upsert=(list,it)=>{const i=list.findIndex(x=>x.id===it.id);i<0?list.push(i
 const drop=(list,id)=>list.splice(0,list.length,...list.filter(x=>x.id!==id));
 
 // ---------- rendu ----------
-const hay=o=>norm([o.titre,o.notes,o.legende,o.prio,o.date,fmtD(o.date),o.deadline,fmtD(o.deadline),o.km,...(o.tags||[])].join(' '));
+const hay=o=>norm([o.titre,o.notes,o.legende,o.prio,o.date,fmtD(o.date),o.deadline,fmtD(o.deadline),o.km,...(o.tags||[]),...(o.files||[]).map(x=>x.name)].join(' '));
 const words=()=>norm(q).split(/\s+/).filter(Boolean);
 const hit=o=>words().every(w=>hay(o).includes(w));
 const ficheHit=s=>words().every(w=>norm(s.t+' '+s.l.join(' ').replace(/<[^>]+>/g,'')).includes(w));
@@ -390,7 +397,9 @@ const ficheHit=s=>words().every(w=>norm(s.t+' '+s.l.join(' ').replace(/<[^>]+>/g
 const tagsHtml=t=>(t||[]).map(x=>`<button class="badge rounded-pill tag" data-tag="${esc(x)}">${esc(x)}</button>`).join('');
 const sortFait=l=>[...l].sort((a,b)=>(b.date||'').localeCompare(a.date||'')||(b.km||0)-(a.km||0));
 const sortTodo=l=>[...l].sort((a,b)=>PRIOS.indexOf(a.prio)-PRIOS.indexOf(b.prio)||(a.deadline||'9').localeCompare(b.deadline||'9'));
-const foot=(kind,o)=>`<div class="d-flex justify-content-between align-items-end gap-2 flex-wrap mt-2"><div class="d-flex flex-wrap gap-1">${tagsHtml(o.tags)}</div><button class="btn btn-link btn-sm p-0 edit-only" data-edit="${kind}:${esc(o.id)}">Modifier</button></div>`;
+const fmtSize=n=>n<1e6?Math.ceil(n/1e3)+' Ko':(n/1e6).toFixed(1).replace('.',',')+' Mo';
+const filesHtml=(kind,o)=>o.files?.length?`<div class="d-flex flex-wrap gap-1 mt-2">${o.files.map((x,i)=>`<button class="file" data-file="${kind}:${esc(o.id)}:${i}" title="Télécharger">📎 ${esc(x.name)} <small>${fmtSize(x.size)}</small></button>`).join('')}</div>`:'';
+const foot=(kind,o)=>filesHtml(kind,o)+`<div class="d-flex justify-content-between align-items-end gap-2 flex-wrap mt-2"><div class="d-flex flex-wrap gap-1">${tagsHtml(o.tags)}</div><button class="btn btn-link btn-sm p-0 edit-only" data-edit="${kind}:${esc(o.id)}">Modifier</button></div>`;
 
 const cardFait=(o,i)=>`<article class="glass item" style="--i:${i}">
   <div class="meta">${[fmtD(o.date),fmtKm(o.km)].filter(Boolean).map(esc).join('<span>·</span>')||'—'}</div>
@@ -440,7 +449,8 @@ document.querySelectorAll('[data-close]').forEach(b=>b.onclick=()=>b.closest('di
 
 function openItem(kind,id,prefill){
   const f=$('#fItem'),o=prefill||(id&&data[kind].find(x=>x.id===id))||{};
-  editing={kind,id:id||null,fromTodo:prefill?.fromTodo||null};
+  editing={kind,id:id||null,fromTodo:prefill?.fromTodo||null,keep:[...(o.files||[])],removed:[]};
+  drawFiles();
   f.reset();
   $('#fItemTitle').textContent=(id?'Modifier':'Ajouter')+(kind==='fait'?' une intervention':' un projet / une idée');
   f.querySelectorAll('[data-kind]').forEach(e=>e.hidden=e.dataset.kind!==kind);
@@ -457,9 +467,19 @@ $('#fItem').addEventListener('submit',async e=>{
   const it={id:id||`data/${rid()}.bin`,kind,titre:f.titre.value.trim(),notes:f.notes.value.trim(),tags:[...f.querySelectorAll('[name=tags]:checked')].map(c=>c.value)};
   if(kind==='fait')Object.assign(it,{date:f.date.value,km:f.km.value});
   else Object.assign(it,{prio:f.prio.value,deadline:f.deadline.value});
+  const add=[...f.attach.files];
+  if(add.some(x=>x.size>MAX_FILE))return setStatus('Fichier trop lourd (25 Mo max) : '+add.find(x=>x.size>MAX_FILE).name,true);
+  it.files=[...editing.keep];
   $('#save').disabled=true;
   const ok=await run(fromTodo?'passé en fait':id?'modifié':'ajouté',async()=>{
+    // chaque document = data/<id>.bin chiffré ; son nom et son type ne sont que dans la fiche (chiffrée)
+    for(const [i,file] of add.entries()){
+      setStatus(`Chiffrement et envoi du fichier ${i+1}/${add.length}…`);
+      const path=`data/${rid()}.bin`;await putBytes(path,new Uint8Array(await file.arrayBuffer()));
+      it.files.push({path,name:file.name,type:file.type,size:file.size});
+    }
     await saveJson(it.id,it);upsert(data[kind],it);
+    for(const x of editing.removed)await removeFile(x.path).catch(()=>{});
     if(fromTodo){await removeFile(fromTodo);drop(data.todo,fromTodo)}
   });
   $('#save').disabled=false;if(ok)$('#dlgItem').close();
@@ -467,11 +487,24 @@ $('#fItem').addEventListener('submit',async e=>{
 $('#del').onclick=async()=>{
   const {kind,id}=editing,o=data[kind].find(x=>x.id===id);
   if(!confirm(`Supprimer « ${o.titre} » ?`))return;
-  if(await run('supprimé',async()=>{await removeFile(id);drop(data[kind],id)}))$('#dlgItem').close();
+  if(await run('supprimé',async()=>{await removeFile(id);drop(data[kind],id);for(const x of o.files||[])await removeFile(x.path).catch(()=>{})}))$('#dlgItem').close();
 };
+const MAX_FILE=25e6;
+function drawFiles(){
+  $('#i-filelist').innerHTML=editing.keep.map((x,i)=>`<button type="button" class="file" data-rm="${i}" title="Retirer">📎 ${esc(x.name)} <small>${fmtSize(x.size)}</small><span class="rm">✕</span></button>`).join('');
+}
+$('#i-filelist').onclick=e=>{const b=e.target.closest('[data-rm]');if(!b)return;editing.removed.push(...editing.keep.splice(+b.dataset.rm,1));drawFiles()};
+async function download(x){
+  setStatus('Déchiffrement de '+x.name+'…');
+  try{
+    const u=URL.createObjectURL(new Blob([await unseal(await getBytes(cfg.branch,x.path))],{type:x.type||'application/octet-stream'}));
+    const a=document.createElement('a');a.href=u;a.download=x.name;a.click();setTimeout(()=>URL.revokeObjectURL(u),6e4);
+    setStatus('');
+  }catch(e){setStatus('Erreur : '+e.message,true)}
+}
 $('#done').onclick=()=>{
   const o=data.todo.find(x=>x.id===editing.id);$('#dlgItem').close();
-  openItem('fait',null,{titre:o.titre,notes:o.notes,tags:o.tags,fromTodo:o.id});
+  openItem('fait',null,{titre:o.titre,notes:o.notes,tags:o.tags,files:o.files,fromTodo:o.id});
 };
 
 function resize(file,max=1600){return new Promise((ok,ko)=>{
@@ -522,7 +555,8 @@ $('.seg').onclick=e=>{const b=e.target.closest('[data-tab]');if(!b)return;
 $('#q').oninput=e=>{q=e.target.value.trim();render()};
 $('#fab').onclick=()=>tab==='photos'?($('#fPhoto').reset(),$('#fPhoto').date.value=today(),$('#dlgPhoto').showModal()):openItem(tab);
 document.body.addEventListener('click',e=>{
-  const t=e.target.closest('[data-tag],[data-edit],[data-photo]');if(!t)return;
+  const t=e.target.closest('[data-tag],[data-edit],[data-photo],[data-file]');if(!t)return;
+  if(t.dataset.file){const [k,id,i]=t.dataset.file.split(':');return download(data[k].find(x=>x.id===id).files[i])}
   if(t.dataset.tag){q=t.dataset.tag;$('#q').value=q;e.target.closest('dialog')?.close();render();scrollTo(0,0)}
   else if(t.dataset.edit){const [k,id]=t.dataset.edit.split(':');openItem(k,id)}
   else openPhoto(t.dataset.photo);
