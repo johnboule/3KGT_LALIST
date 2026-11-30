@@ -82,7 +82,7 @@ main{padding-bottom:120px}
 main h2{font-size:13px;font-family:var(--mono);letter-spacing:.15em;text-transform:uppercase;color:var(--muted);margin:24px 0 10px}
 .item{padding:14px 16px;margin-bottom:10px}
 @keyframes rise{from{opacity:0;transform:translateY(12px) scale(.98);filter:blur(4px)}}
-main.anim .item,main.anim .ph{animation:rise .55s var(--ease-out-3) both;animation-delay:calc(min(var(--i,0),8)*45ms)}
+main.anim .item,main.anim .ph,.rise .item,.rise .ph{animation:rise .55s var(--ease-out-3) both;animation-delay:calc(min(var(--i,0),8)*45ms)}
 .item h3{font-size:17px;font-weight:600;margin:2px 0 4px;line-height:1.3}
 .meta{font:13px var(--mono);color:var(--muted);display:flex;flex-wrap:wrap;gap:4px 12px;align-items:center}
 .notes{margin:6px 0 0;color:var(--muted);white-space:pre-wrap;font-size:15px}
@@ -104,6 +104,36 @@ main.anim .item,main.anim .ph{animation:rise .55s var(--ease-out-3) both;animati
 .fiche ul{margin:6px 0 0;padding-left:18px;color:var(--muted)}
 .fiche li{margin:3px 0}
 .fiche li b{color:var(--text);font-weight:600}
+
+/* calendrier façon contributions : 1 colonne = 1 semaine (lundi en haut), 1 case = 1 jour */
+.cal{padding:14px 16px 12px}
+.cal-head{display:flex;justify-content:space-between;align-items:center;gap:8px 12px;flex-wrap:wrap;margin-bottom:10px}
+.cal-head p{margin:0;font-size:15px}
+.cal-head p b{font-weight:600}
+.cal-head p small{font:13px var(--mono);color:var(--muted);margin-left:6px}
+.years{display:flex;gap:4px;overflow-x:auto;scrollbar-width:none;max-width:100%}
+.years::-webkit-scrollbar{display:none}
+.years button{border:1px solid transparent;background:none;color:var(--muted);border-radius:99px;padding:3px 11px;font:13px var(--mono);transition:all .25s var(--ease-3)}
+@media (hover:hover){.years button:hover{color:var(--text);background:rgba(255,255,255,.06)}.d:hover{transform:scale(1.25);outline-color:rgba(255,255,255,.45);z-index:1}}
+.years button[aria-pressed=true]{color:var(--text);background:var(--badge);border-color:var(--red)}
+.cal-scroll{overflow-x:auto;padding:2px 2px 6px;margin:0 -2px;scrollbar-width:thin;scrollbar-color:var(--line) transparent}
+.grid{--c:11px;display:grid;grid-template-columns:24px repeat(var(--cols),minmax(var(--c),1fr));grid-template-rows:auto;gap:3px;min-width:max-content;width:100%}
+@media (pointer:coarse){.grid{--c:15px}}
+.grid .m,.grid .w{font:10.5px var(--mono);color:var(--muted);white-space:nowrap;line-height:1}
+.grid .m{width:0;overflow:visible;padding-bottom:3px;text-transform:lowercase}
+.grid .w{align-self:center}
+.d{aspect-ratio:1;width:100%;border:0;padding:0;border-radius:3px;background:rgba(255,255,255,.07);outline:1px solid rgba(255,255,255,.04);outline-offset:-1px;
+  transition:transform .3s var(--ease-spring-3),outline-color .2s var(--ease-3)}
+.d.l1{background:rgba(184,59,69,.42)}.d.l2{background:rgba(184,59,69,.7)}.d.l3{background:var(--red)}.d.l4{background:var(--pink)}
+.d.dl{outline:1.5px dashed var(--pink);outline-offset:-1.5px}
+.d.now{outline:1.5px solid var(--muted);outline-offset:-1.5px}
+.d.sel{outline:2px solid var(--text);outline-offset:0;transform:scale(1.2);z-index:2}
+.cal-foot{display:flex;justify-content:space-between;align-items:center;gap:6px 12px;flex-wrap:wrap;margin-top:8px;font:12px var(--mono);color:var(--muted)}
+.cal-foot .lg{display:flex;align-items:center;gap:3px}
+.cal-foot .lg i{width:11px;height:11px;border-radius:3px;display:inline-block}
+.cal-foot .lg i.dl{background:none;outline:1.5px dashed var(--pink);outline-offset:-1.5px;margin-left:8px}
+.day-h{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.day-h h2::first-letter{text-transform:uppercase}
 
 .ph{position:relative;aspect-ratio:1;width:100%;border-radius:16px;overflow:hidden;border:1px solid var(--edge);background:var(--card);padding:0}
 .ph img{width:100%;height:100%;object-fit:cover;display:block;transition:transform .5s var(--ease-out-3)}
@@ -335,13 +365,19 @@ function setStatus(t,err){const s=$(document.body.classList.contains('locked')?'
 
 // ---------- chargement ----------
 // 2 appels API (dernier commit + arborescence), puis les fichiers via raw figé sur ce commit (jamais de cache périmé).
+let lastSync=0;
+async function readTree(){
+  lastSync=Date.now();
+  const r=(await api('commits/'+encodeURIComponent(cfg.branch))).sha;
+  const tree=(await api(`git/trees/${r}?recursive=1`)).tree.filter(f=>f.type==='blob');
+  ref=r;
+  shas=Object.fromEntries(tree.map(f=>[f.path,f.sha]));
+  files=tree.filter(f=>/^data\/[^/]+\.bin$/.test(f.path)).map(f=>f.path);
+}
 async function boot(){
   setStatus('Lecture du repo…');
   try{
-    ref=(await api('commits/'+encodeURIComponent(cfg.branch))).sha;
-    const tree=(await api(`git/trees/${ref}?recursive=1`)).tree.filter(f=>f.type==='blob');
-    shas=Object.fromEntries(tree.map(f=>[f.path,f.sha]));
-    files=tree.filter(f=>/^data\/[^/]+\.bin$/.test(f.path)).map(f=>f.path);
+    await readTree();
     vault=JSON.parse(td.decode(await getBytes(ref,'vault.json')));
   }catch(e){return setStatus('Lecture du repo impossible : '+e.message,true)}
   const saved=localStorage.getItem(LS_KEY);
@@ -377,6 +413,13 @@ async function unlocked(){
   setStatus(bad?`${bad} fichier(s) illisible(s)`:online()?'À jour avec le repo ✓':'Lecture seule — ajoute ton token dans ⚙ pour modifier',!!bad);
   render(true);
 }
+
+// retour sur l'onglet (autre appareil, autre fenêtre…) : on relit le repo s'il a bougé, au plus toutes les 2 min (quota API)
+document.addEventListener('visibilitychange',async()=>{
+  if(document.hidden||!key||Date.now()-lastSync<12e4||document.querySelector('dialog[open]'))return;
+  const old=ref;
+  try{await readTree();if(ref!==old)await unlocked()}catch{}
+});
 
 async function run(msg,fn){
   if(!online()){setStatus('Ajoute ton token dans ⚙ pour modifier',true);return false}
@@ -418,6 +461,73 @@ const gridPhotos=l=>`<div class="row row-cols-2 row-cols-sm-3 row-cols-md-4 g-2"
 // les sections de la fiche viennent du fichier chiffré écrit par le propriétaire : <b> autorisé
 const ficheHtml=l=>l.map((s,i)=>`<section class="glass item fiche" style="--i:${i}"><h3>${esc(s.t)}</h3><ul>${s.l.map(x=>`<li>${x}</li>`).join('')}</ul></section>`).join('');
 
+// ---------- calendrier ----------
+// Tout est calculé ici, dans le navigateur, à partir des fiches déchiffrées : rien de plus n'est stocké ni envoyé.
+let year=+localStorage.getItem('3kgt-year')||new Date().getFullYear(),day=null;
+const iso=(y,m,d)=>new Date(y,m,d).toLocaleDateString('sv'); // date locale, pas d'écart de fuseau
+const fmtLong=d=>new Date(d+'T00:00').toLocaleDateString('fr-FR',{weekday:'long',day:'numeric',month:'long',year:'numeric'});
+const plural=(n,s)=>`${n} ${s}${n>1?'s':''}`;
+const yearOf=d=>/^\d{4}-/.test(d||'')?+d.slice(0,4):null;
+function calYears(){
+  const ys=[...data.fait.map(o=>o.date),...data.photos.map(o=>o.date),...data.todo.map(o=>o.deadline)].map(yearOf).filter(Boolean);
+  const lo=Math.min(new Date().getFullYear(),...ys),hi=Math.max(new Date().getFullYear(),...ys),out=[];
+  for(let y=hi;y>=lo;y--)out.push(y);return out;
+}
+// tout ce qui touche un jour donné : interventions faites, photos, échéances encore à faire
+function dayIndex(){
+  const ix={},at=d=>ix[d]||={fait:[],photos:[],todo:[]};
+  data.fait.forEach(o=>o.date&&at(o.date).fait.push(o));
+  data.photos.forEach(o=>o.date&&at(o.date).photos.push(o));
+  data.todo.forEach(o=>o.deadline&&at(o.deadline).todo.push(o));
+  return ix;
+}
+const dayCount=e=>e?e.fait.length+(e.photos.length?1:0):0; // une journée photo compte pour 1, sinon une rafale écrase tout
+const level=n=>Math.min(n,4);
+function dayLabel(d,e){
+  const p=[e?.fait.length&&plural(e.fait.length,'intervention'),e?.photos.length&&plural(e.photos.length,'photo'),e?.todo.length&&plural(e.todo.length,'échéance')].filter(Boolean);
+  return fmtLong(d)+' : '+(p.join(', ')||'rien');
+}
+function calHtml(ix){
+  const off=(new Date(year,0,1).getDay()+6)%7,len=iso(year,1,29).endsWith('29')?366:365,cols=Math.floor((len-1+off)/7)+1,td=today();
+  let h='';
+  // mois : au-dessus de la 1re semaine qui en contient au moins 4 jours, pour que l'étiquette tombe sur le bon bloc
+  for(let m=0;m<12;m++){
+    const doy=Math.round((new Date(year,m,1)-new Date(year,0,1))/864e5),pos=doy+off,c=Math.floor(pos/7)+(pos%7>3?1:0);
+    h+=`<span class="m" style="grid-area:1/${c+2}">${esc(new Date(year,m,1).toLocaleDateString('fr-FR',{month:'short'}).replace('.',''))}</span>`;
+  }
+  ['lun','','mer','','ven','',''].forEach((w,r)=>w&&(h+=`<span class="w" style="grid-area:${r+2}/1">${w}</span>`));
+  for(let i=0;i<len;i++){
+    const d=iso(year,0,1+i),e=ix[d],n=dayCount(e),p=i+off;
+    const cls=['d','l'+level(n),e?.todo.length&&'dl',d===td&&'now',d===day&&'sel'].filter(Boolean).join(' ');
+    h+=`<button class="${cls}" style="grid-area:${p%7+2}/${Math.floor(p/7)+2}" data-day="${d}" aria-label="${esc(dayLabel(d,e))}" title="${esc(dayLabel(d,e))}"${d===day?' aria-pressed="true"':''}></button>`;
+  }
+  const inY=l=>l.filter(o=>yearOf(o.date)===year),F=inY(data.fait),P=inY(data.photos);
+  const kms=F.map(o=>+o.km).filter(k=>k>0),dkm=kms.length>1?Math.max(...kms)-Math.min(...kms):0;
+  const sum=[P.length&&plural(P.length,'photo'),dkm&&'+'+fmtKm(dkm)].filter(Boolean).join(' · ');
+  return `<section class="glass item cal" aria-label="Calendrier ${year}">
+  <div class="cal-head"><p><b>${plural(F.length,'intervention')}</b> en ${year}${sum?`<small>${esc(sum)}</small>`:''}</p>
+    <div class="years" role="group" aria-label="Année">${calYears().map(y=>`<button data-year="${y}" aria-pressed="${y===year}">${y}</button>`).join('')}</div></div>
+  <div class="cal-scroll"><div class="grid" style="--cols:${cols}">${h}</div></div>
+  <div class="cal-foot"><span>${day?'':'Clique une case pour voir la journée'}</span>
+    <span class="lg">Moins ${[0,1,2,3,4].map(l=>`<i class="d l${l}"></i>`).join('')} Plus <i class="dl" title="Échéance d'un truc à faire"></i> échéance</span></div>
+</section>`;
+}
+function dayHtml(e){
+  const F=e?.fait||[],T=e?.todo||[],P=e?.photos||[];
+  let h=`<div class="day-h"><h2>${esc(fmtLong(day))}</h2><button class="btn btn-link btn-sm p-0" data-day="${day}">Toute l'année ✕</button></div><div class="rise">`;
+  if(F.length)h+=sortFait(F).map(cardFait).join('');
+  if(T.length)h+=`<h2>Échéance ce jour-là</h2>`+sortTodo(T).map(cardTodo).join('');
+  if(P.length)h+=`<h2>Photos</h2>`+gridPhotos(P);
+  if(!F.length&&!T.length&&!P.length)h+=`<p class="empty">Rien ce jour-là.</p>`;
+  return h+'</div>';
+}
+// liste complète, découpée par année (les fiches sans date à la fin)
+function faitList(F){
+  let h='',last;
+  for(const [i,o] of sortFait(F).entries()){const y=yearOf(o.date)||'Sans date';if(y!==last)h+=`<h2>${y}</h2>`;last=y;h+=cardFait(o,i)}
+  return h;
+}
+
 function render(anim){
   document.body.classList.toggle('ro',!online());
   $('#subTxt').textContent=fiche.sub;
@@ -434,11 +544,19 @@ function render(anim){
     if(P.length)h+=`<h2>Photos</h2>`+gridPhotos(P);
     if(S.length)h+=`<h2>Fiche</h2>`+ficheHtml(S);
     h||=`<p class="empty">Rien pour « ${esc(q)} »</p>`;
-  }else if(tab==='fait')h=F.length?sortFait(F).map(cardFait).join(''):'<p class="empty">Aucune intervention notée.</p>';
+  }else if(tab==='fait'){
+    const ix=dayIndex(),ys=calYears();if(!ys.includes(year))year=ys[0];
+    h=calHtml(ix)+(day?dayHtml(ix[day]):F.length?faitList(F):'<p class="empty">Aucune intervention notée.</p>');
+  }
   else if(tab==='todo')h=T.length?sortTodo(T).map(cardTodo).join(''):'<p class="empty">Rien à faire. Vraiment ?</p>';
   else if(tab==='photos')h=P.length?gridPhotos(P):'<p class="empty">Pas encore de photos.</p>';
   else h=ficheHtml(fiche.sections);
-  const m=$('#main');m.classList.toggle('anim',!!anim);m.innerHTML=h;
+  const m=$('#main'),sl=$('.cal-scroll')?.scrollLeft;m.classList.toggle('anim',!!anim);m.innerHTML=h;
+  const sc=$('.cal-scroll');
+  if(sc){ // même position qu'avant le rafraîchissement, sinon on centre sur la case choisie / aujourd'hui
+    const t=sc.querySelector('.d.sel')||sc.querySelector('.d.now')||[...sc.querySelectorAll('.d:not(.l0)')].pop();
+    sc.scrollLeft=sl!=null&&!anim?sl:t?t.getBoundingClientRect().left-sc.getBoundingClientRect().left-sc.clientWidth/2:sc.scrollWidth;
+  }
   m.querySelectorAll('img[data-img]').forEach(el=>imgUrl(data.photos.find(p=>p.id===el.dataset.img)).then(u=>el.src=u).catch(()=>el.alt='illisible'));
 }
 
@@ -479,6 +597,7 @@ $('#fItem').addEventListener('submit',async e=>{
       it.files.push({path,name:file.name,type:file.type,size:file.size});
     }
     await saveJson(it.id,it);upsert(data[kind],it);
+    if(kind==='fait'&&yearOf(it.date)&&yearOf(it.date)!==year){year=yearOf(it.date);day=null} // le calendrier suit la nouvelle date
     for(const x of editing.removed)await removeFile(x.path).catch(()=>{});
     if(fromTodo){await removeFile(fromTodo);drop(data.todo,fromTodo)}
   });
@@ -551,9 +670,15 @@ $('#fCfg').addEventListener('submit',e=>{
 
 // ---------- navigation ----------
 $('.seg').onclick=e=>{const b=e.target.closest('[data-tab]');if(!b)return;
-  tab=b.dataset.tab;localStorage.setItem('3kgt-tab',tab);q='';$('#q').value='';render(true);scrollTo(0,0)};
+  tab=b.dataset.tab;localStorage.setItem('3kgt-tab',tab);q='';$('#q').value='';day=null;render(true);scrollTo(0,0)};
 $('#q').oninput=e=>{q=e.target.value.trim();render()};
-$('#fab').onclick=()=>tab==='photos'?($('#fPhoto').reset(),$('#fPhoto').date.value=today(),$('#dlgPhoto').showModal()):openItem(tab);
+// le + reprend le jour choisi dans le calendrier
+$('#fab').onclick=()=>tab==='photos'?($('#fPhoto').reset(),$('#fPhoto').date.value=today(),$('#dlgPhoto').showModal()):openItem(tab,null,tab==='fait'&&day?{date:day}:null);
+$('#main').addEventListener('click',e=>{
+  const y=e.target.closest('[data-year]'),d=e.target.closest('[data-day]');
+  if(y){year=+y.dataset.year;day=null;try{localStorage.setItem('3kgt-year',year)}catch{}render(true)}
+  else if(d){day=d.dataset.day===day?null:d.dataset.day;render()}
+});
 document.body.addEventListener('click',e=>{
   const t=e.target.closest('[data-tag],[data-edit],[data-photo],[data-file]');if(!t)return;
   if(t.dataset.file){const [k,id,i]=t.dataset.file.split(':');return download(data[k].find(x=>x.id===id).files[i])}
