@@ -359,7 +359,7 @@ async function unlocked(){
   document.body.classList.remove('locked');setStatus('Déchiffrement…');
   const next={fait:[],todo:[],photos:[]};let bad=0;
   await Promise.all([
-    getBytes(ref,'fiche.bin').then(unseal).then(b=>fiche=JSON.parse(td.decode(b))).catch(()=>bad++),
+    getBytes(ref,'fiche.bin').then(unseal).then(b=>fiche={...fiche,...JSON.parse(td.decode(b))}).catch(()=>bad++),
     ...files.map(p=>getBytes(ref,p).then(unseal).then(b=>{const o=JSON.parse(td.decode(b));next[o.kind]?.push({...o,id:p})}).catch(()=>bad++))
   ]);
   data=next;
