@@ -1,0 +1,531 @@
+<!doctype html>
+<html lang="fr" data-bs-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<!-- Le token GitHub vit dans localStorage : on interdit tout envoi réseau ailleurs que chez GitHub. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline' https://cdn.jsdelivr.net; connect-src https://api.github.com https://raw.githubusercontent.com; img-src https://raw.githubusercontent.com data: blob:; base-uri 'none'">
+<meta name="theme-color" content="#242427">
+<title>Carnet</title>
+<meta name="robots" content="noindex,nofollow,noarchive">
+<meta name="referrer" content="no-referrer">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23242427'/%3E%3Ccircle cx='32' cy='32' r='22' fill='none' stroke='%23B83B45' stroke-width='3'/%3E%3Ccircle cx='32' cy='32' r='12' fill='none' stroke='%2345454B' stroke-width='2'/%3E%3C/svg%3E">
+<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" integrity="sha384-QWTKZyjpPEjISv5WaRU9OFeRpok6YctnYmDr5pNlyT2bRjXh0JMhjY6hW+ALEwIH" crossorigin="anonymous">
+<!-- Open Props : uniquement des variables (easings ressort, ombres, polices, grain), aucun style imposé -->
+<link href="https://cdn.jsdelivr.net/npm/open-props@1.7.23/open-props.min.css" rel="stylesheet" integrity="sha384-fsyUJwnN3qLArJUL5oaEYS3/WnhCmI4K5x+oB8wFigOMTJaIvys56ozH3+nE/qcf" crossorigin="anonymous">
+<style>
+/* Palette « Charbon & braise » branchée sur les variables Bootstrap */
+:root,[data-bs-theme=dark]{
+  --bg:#242427;--card:#303034;--line:#45454B;--muted:#B8B4B5;--text:#F4F1EF;--badge:#502B31;--red:#B83B45;--pink:#FF858A;
+  --glass:rgba(48,48,52,.48);--glass-strong:rgba(48,48,52,.78);--edge:rgba(255,255,255,.09);--shine:rgba(255,255,255,.12);
+  --bs-body-bg:var(--bg);--bs-body-color:var(--text);--bs-emphasis-color:var(--text);--bs-heading-color:var(--text);
+  --bs-secondary-color:var(--muted);--bs-border-color:var(--line);--bs-secondary-bg:var(--card);--bs-tertiary-bg:var(--card);
+  --bs-primary:var(--red);--bs-primary-rgb:184,59,69;--bs-link-color:var(--pink);--bs-link-color-rgb:255,133,138;--bs-link-hover-color:#ffa6aa;--bs-link-hover-color-rgb:255,166,170;
+  --bs-focus-ring-color:rgba(255,133,138,.35);--bs-border-radius:12px;--bs-border-radius-lg:20px;
+  --bs-body-font-family:var(--font-system-ui);--mono:var(--font-monospace-code);--serif:"New York",Georgia,"Times New Roman",serif;
+  --shadow-color:220 40% 2%;--shadow-strength:25%;
+}
+body{-webkit-tap-highlight-color:transparent;min-height:100dvh}
+.container-md{max-width:880px}
+
+/* fond : lueurs braise + anneaux de la bannière, fixes derrière le verre */
+.fx{position:fixed;inset:0;z-index:-1;pointer-events:none;background:
+  radial-gradient(40rem 30rem at 8% -5%,rgba(184,59,69,.38),transparent 60%),
+  radial-gradient(34rem 28rem at 100% 35%,rgba(80,43,49,.75),transparent 65%),
+  radial-gradient(30rem 24rem at 30% 105%,rgba(255,133,138,.14),transparent 60%),var(--bg)}
+.fx::before{content:"";position:absolute;inset:0;background-image:var(--noise-5);background-size:240px;opacity:.06;mix-blend-mode:overlay}
+.fx::after{content:"";position:absolute;right:-6rem;top:-6rem;width:34rem;height:34rem;opacity:.5;
+  background:repeating-radial-gradient(circle at 100% 0,transparent 0 58px,var(--red) 58px 60px,transparent 60px 75px),
+             repeating-radial-gradient(circle at 100% 0,transparent 0 13px,var(--line) 13px 15px);
+  -webkit-mask:radial-gradient(circle at 100% 0,#000 20%,transparent 70%);mask:radial-gradient(circle at 100% 0,#000 20%,transparent 70%)}
+
+/* verre */
+.glass{background:var(--glass);border:1px solid var(--edge);border-radius:var(--bs-border-radius-lg);
+  -webkit-backdrop-filter:blur(22px) saturate(160%);backdrop-filter:blur(22px) saturate(160%);
+  box-shadow:inset 0 1px 0 var(--shine),var(--shadow-3)}
+
+.kicker{font:12px var(--mono);letter-spacing:.2em;color:var(--muted);text-transform:uppercase}
+h1{font-size:clamp(36px,8vw,58px);font-weight:700;line-height:1;letter-spacing:-.025em}
+h1 em{font-family:var(--serif);color:var(--pink);font-weight:400}
+.sub b{font-family:var(--mono);font-weight:400;color:var(--text)}
+#status{font:12px var(--mono);color:var(--muted);min-height:1.2em}
+#status.err{color:var(--pink)}
+.icon-btn{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;color:var(--muted);font-size:20px;padding:0}
+.icon-btn:hover{color:var(--text)}
+
+/* barre flottante : recherche + contrôle segmenté */
+.bar{position:sticky;top:0;z-index:5;padding-top:max(10px,env(safe-area-inset-top))}
+.bar .glass{padding:8px;background:var(--glass-strong)}
+.search{border-radius:14px!important;padding:.65rem 1rem}
+.seg{position:relative;display:grid;grid-template-columns:repeat(4,1fr);gap:4px;margin-top:8px;padding:3px;border-radius:14px;background:rgba(0,0,0,.25)}
+/* pastille qui glisse sous l'onglet actif (--i posé par render) */
+.seg::before{content:"";position:absolute;top:3px;bottom:3px;left:3px;width:calc((100% - 18px)/4);border-radius:11px;
+  background:rgba(255,255,255,.1);box-shadow:inset 0 1px 0 var(--shine),var(--shadow-2);
+  transform:translateX(calc(var(--i,0)*(100% + 4px)));transition:transform .6s var(--ease-spring-3),opacity .2s var(--ease-3)}
+.seg.none::before{opacity:0}
+.seg button{position:relative;border:0;border-radius:11px;background:none;color:var(--muted);padding:7px 4px;font-size:15px;font-weight:500;transition:color .25s var(--ease-3)}
+.seg button[aria-current=page]{color:var(--text)}
+.seg small{font:11px var(--mono);opacity:.7;margin-left:2px}
+
+/* champs */
+.form-control,.form-select{background-color:rgba(20,20,22,.45);border-color:var(--edge);color:var(--text)}
+.form-control:focus,.form-select:focus{background-color:rgba(20,20,22,.6);border-color:var(--pink);color:var(--text)}
+.form-control::placeholder{color:#8a8687}
+.form-label{font-size:13px;color:var(--muted);margin-bottom:4px}
+.btn-primary{--bs-btn-bg:var(--red);--bs-btn-border-color:var(--red);--bs-btn-hover-bg:#c9454f;--bs-btn-hover-border-color:#c9454f;
+  --bs-btn-active-bg:#a3333c;--bs-btn-active-border-color:#a3333c;--bs-btn-disabled-bg:var(--red);--bs-btn-disabled-border-color:var(--red);--bs-btn-focus-shadow-rgb:255,133,138;font-weight:600}
+.btn-ghost{--bs-btn-color:var(--text);--bs-btn-border-color:var(--edge);--bs-btn-hover-bg:rgba(255,255,255,.08);--bs-btn-hover-border-color:var(--edge);--bs-btn-hover-color:var(--text);--bs-btn-active-bg:rgba(255,255,255,.12)}
+.btn-del{--bs-btn-color:var(--pink);--bs-btn-hover-color:#ffa6aa;margin-right:auto;padding-left:0}
+
+/* cartes */
+main{padding-bottom:120px}
+main h2{font-size:13px;font-family:var(--mono);letter-spacing:.15em;text-transform:uppercase;color:var(--muted);margin:24px 0 10px}
+.item{padding:14px 16px;margin-bottom:10px}
+@keyframes rise{from{opacity:0;transform:translateY(12px) scale(.98);filter:blur(4px)}}
+main.anim .item,main.anim .ph{animation:rise .55s var(--ease-out-3) both;animation-delay:calc(min(var(--i,0),8)*45ms)}
+.item h3{font-size:17px;font-weight:600;margin:2px 0 4px;line-height:1.3}
+.meta{font:13px var(--mono);color:var(--muted);display:flex;flex-wrap:wrap;gap:4px 12px;align-items:center}
+.notes{margin:6px 0 0;color:var(--muted);white-space:pre-wrap;font-size:15px}
+.late{color:var(--pink)}
+.tag{background:rgba(80,43,49,.75);color:var(--text);border:1px solid rgba(255,133,138,.15);font-weight:500;font-size:12.5px;padding:.35em .8em}
+.tag{transition:background .2s var(--ease-3),border-color .2s var(--ease-3),transform .35s var(--ease-spring-2)}
+.tag:hover{background:var(--badge);border-color:rgba(255,133,138,.4)}
+.tag:active{transform:scale(.94)}
+.prio{font-family:var(--bs-body-font-family);font-size:12px;font-weight:600;padding:.3em .6em;border-radius:7px}
+.p-Indispensable{background:var(--red);color:#fff}
+.p-Probable{background:var(--badge);color:var(--text)}
+.p-Peut-être{background:var(--line);color:var(--text)}
+.p-Idée{background:transparent;border:1px solid var(--line);color:var(--muted)}
+.empty{color:var(--muted);text-align:center;padding:48px 0}
+.fiche ul{margin:6px 0 0;padding-left:18px;color:var(--muted)}
+.fiche li{margin:3px 0}
+.fiche li b{color:var(--text);font-weight:600}
+
+.ph{position:relative;aspect-ratio:1;width:100%;border-radius:16px;overflow:hidden;border:1px solid var(--edge);background:var(--card);padding:0}
+.ph img{width:100%;height:100%;object-fit:cover;display:block;transition:transform .5s var(--ease-out-3)}
+.ph:hover img{transform:scale(1.04)}
+.ph span{position:absolute;inset:auto 0 0;padding:18px 8px 6px;font-size:12px;text-align:left;color:#fff;background:linear-gradient(transparent,rgba(0,0,0,.75))}
+
+/* bouton + flottant en verre rouge */
+.fab{position:fixed;right:max(16px,calc(50vw - 424px));bottom:max(20px,env(safe-area-inset-bottom));width:58px;height:58px;border-radius:50%;z-index:6;
+  border:1px solid rgba(255,133,138,.45);color:#fff;font-size:30px;line-height:1;background:rgba(184,59,69,.78);
+  -webkit-backdrop-filter:blur(16px) saturate(180%);backdrop-filter:blur(16px) saturate(180%);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.3),0 10px 28px rgba(184,59,69,.35),var(--shadow-4);transition:transform .5s var(--ease-spring-3),background .2s var(--ease-3)}
+.fab:hover{background:rgba(201,69,79,.85);transform:rotate(90deg)}
+.fab:active{transform:rotate(90deg) scale(.9)}
+
+/* fenêtres */
+dialog{color:var(--text);padding:0;width:min(540px,calc(100vw - 24px));max-height:calc(100dvh - 24px);background:var(--glass-strong)!important}
+dialog::backdrop{background:rgba(10,10,12,.55);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}
+dialog[open]{animation:pop .5s var(--ease-spring-2)}
+dialog[open]::backdrop{animation:var(--animation-fade-in);animation-duration:.25s}
+@keyframes pop{from{opacity:0;transform:translateY(16px) scale(.96)}}
+dialog form{padding:20px}
+dialog h3{font-size:20px;font-weight:600;margin-bottom:14px}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chips .btn{transition:all .3s var(--ease-3);--bs-btn-padding-y:.3rem;--bs-btn-padding-x:.8rem;--bs-btn-font-size:14px;--bs-btn-color:var(--muted);--bs-btn-border-color:var(--edge);
+  --bs-btn-hover-bg:rgba(255,255,255,.06);--bs-btn-hover-color:var(--text);--bs-btn-hover-border-color:var(--edge);
+  --bs-btn-active-bg:var(--badge);--bs-btn-active-color:var(--text);--bs-btn-active-border-color:var(--red);border-radius:99px}
+#vImg{width:100%;max-height:70dvh;object-fit:contain;background:#000;border-radius:12px;display:block}
+
+body.ro .edit-only{display:none!important}
+body.locked .bar,body.locked main,body.locked .fab,body.locked #sub{display:none!important}
+body.locked header{display:none!important}
+body:not(.locked) #lock{display:none}
+#lock{max-width:420px;margin:12vh auto 0;padding:24px;animation:rise .6s var(--ease-out-3) both}
+#lock h2{font-size:20px;font-weight:600}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+@supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){.glass,dialog{background:var(--card)!important}}
+</style>
+</head>
+<body class="ro locked">
+<div class="fx" aria-hidden="true"></div>
+
+<header class="container-md pt-4 pb-2">
+  <div class="d-flex justify-content-between align-items-start gap-3">
+    <div>
+      <p class="kicker mb-2" id="kicker"></p>
+      <h1 class="mb-2"><span id="t1"></span> <em id="t2"></em></h1>
+      <p class="sub text-secondary small mb-1" id="sub"><span id="subTxt"></span> · <b id="km"></b></p>
+    </div>
+    <button class="btn glass icon-btn mt-1" id="openCfg" aria-label="Réglages GitHub">⚙</button>
+  </div>
+  <p id="status" class="mb-0" role="status" aria-live="polite"></p>
+</header>
+
+<div class="container-md">
+  <form class="glass" id="lock">
+    <h2 class="mb-2">Carnet verrouillé</h2>
+    <p class="small text-secondary">Le contenu est chiffré (AES-256). Sans le mot de passe, le repo ne contient que du bruit.</p>
+    <label class="form-label" for="pw">Mot de passe</label>
+    <input class="form-control mb-3" id="pw" type="password" autocomplete="current-password" required>
+    <div class="form-check mb-3">
+      <input class="form-check-input" type="checkbox" id="remember" checked>
+      <label class="form-check-label small" for="remember">Rester déverrouillé sur cet appareil</label>
+    </div>
+    <button class="btn btn-primary w-100" id="unlockBtn">Déverrouiller</button>
+    <p id="lockMsg" class="small mt-3 mb-0" role="status" aria-live="polite"></p>
+  </form>
+</div>
+
+<div class="bar container-md">
+  <div class="glass">
+    <input id="q" class="form-control search" type="search" placeholder="Rechercher…" autocomplete="off" aria-label="Rechercher">
+    <nav class="seg" aria-label="Rubriques">
+      <button data-tab="fait">Fait <small id="n-fait"></small></button>
+      <button data-tab="todo">À faire <small id="n-todo"></small></button>
+      <button data-tab="photos">Photos <small id="n-photos"></small></button>
+      <button data-tab="fiche">Fiche</button>
+    </nav>
+  </div>
+</div>
+
+<main class="container-md pt-3" id="main"></main>
+<button class="fab edit-only" id="fab" aria-label="Ajouter">+</button>
+
+<!-- Fait / À faire -->
+<dialog id="dlgItem" class="glass"><form method="dialog" id="fItem">
+  <h3 id="fItemTitle"></h3>
+  <div class="mb-3"><label class="form-label" for="i-titre">Titre</label><input class="form-control" id="i-titre" name="titre" required></div>
+  <div class="row g-2 mb-3" data-kind="fait">
+    <div class="col-sm-6"><label class="form-label" for="i-date">Date</label><input class="form-control" id="i-date" name="date" type="date"></div>
+    <div class="col-sm-6"><label class="form-label" for="i-km">Kilométrage</label><input class="form-control" id="i-km" name="km" type="number" inputmode="numeric" min="0"></div>
+  </div>
+  <div class="row g-2 mb-3" data-kind="todo">
+    <div class="col-sm-6"><label class="form-label" for="i-prio">Probabilité</label><select class="form-select" id="i-prio" name="prio"></select></div>
+    <div class="col-sm-6"><label class="form-label" for="i-dl">Deadline</label><input class="form-control" id="i-dl" name="deadline" type="date"></div>
+  </div>
+  <fieldset class="mb-3"><legend class="form-label">Tags</legend><div class="chips" id="tagChips"></div></fieldset>
+  <div class="mb-3"><label class="form-label" for="i-notes">Notes</label><textarea class="form-control" id="i-notes" name="notes" rows="4"></textarea></div>
+  <div class="d-flex flex-wrap gap-2 justify-content-end">
+    <button type="button" class="btn btn-link btn-del" id="del">Supprimer</button>
+    <button type="button" class="btn btn-ghost" id="done" data-kind="todo">Marquer fait ✓</button>
+    <button type="button" class="btn btn-ghost" data-close>Annuler</button>
+    <button class="btn btn-primary" id="save">Enregistrer</button>
+  </div>
+</form></dialog>
+
+<!-- Ajout photo -->
+<dialog id="dlgPhoto" class="glass"><form method="dialog" id="fPhoto">
+  <h3>Ajouter des photos</h3>
+  <div class="mb-3"><label class="form-label" for="p-files">Photos</label><input class="form-control" id="p-files" name="files" type="file" accept="image/*" multiple required></div>
+  <div class="mb-3"><label class="form-label" for="p-leg">Légende</label><input class="form-control" id="p-leg" name="legende"></div>
+  <div class="mb-3"><label class="form-label" for="p-date">Date</label><input class="form-control" id="p-date" name="date" type="date"></div>
+  <fieldset class="mb-2"><legend class="form-label">Tags</legend><div class="chips" id="tagChips2"></div></fieldset>
+  <p class="small text-secondary">Redimensionnées à 1600 px avant envoi.</p>
+  <div class="d-flex gap-2 justify-content-end">
+    <button type="button" class="btn btn-ghost" data-close>Annuler</button>
+    <button class="btn btn-primary">Ajouter</button>
+  </div>
+</form></dialog>
+
+<!-- Visionneuse -->
+<dialog id="viewer" class="glass"><form method="dialog">
+  <img alt="" id="vImg">
+  <p id="vTxt" class="small text-secondary my-3"></p>
+  <div class="d-flex gap-2 justify-content-end">
+    <button type="button" class="btn btn-link btn-del edit-only" id="vDel">Supprimer</button>
+    <button class="btn btn-primary">Fermer</button>
+  </div>
+</form></dialog>
+
+<!-- Réglages -->
+<dialog id="dlgCfg" class="glass"><form method="dialog" id="fCfg">
+  <h3>Synchronisation GitHub</h3>
+  <p class="small text-secondary">Le site relit le repo à chaque ouverture. Pour ajouter / modifier, il faut un token : chaque fiche est chiffrée puis envoyée dans <code>data/</code>.</p>
+  <div class="row g-2 mb-3">
+    <div class="col-sm-6"><label class="form-label" for="c-owner">Utilisateur</label><input class="form-control" id="c-owner" name="owner"></div>
+    <div class="col-sm-6"><label class="form-label" for="c-repo">Repo</label><input class="form-control" id="c-repo" name="repo"></div>
+  </div>
+  <div class="mb-3"><label class="form-label" for="c-branch">Branche</label><input class="form-control" id="c-branch" name="branch" placeholder="main"></div>
+  <div class="mb-2"><label class="form-label" for="c-token">Token</label><input class="form-control" id="c-token" name="token" type="password" autocomplete="off"></div>
+  <p class="small text-secondary"><a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">Créer un token</a> (fine-grained, Contents : Read and write, ce repo seulement). Stocké uniquement dans ce navigateur.</p>
+  <div class="d-flex gap-2 justify-content-end">
+    <button type="button" class="btn btn-link btn-del" id="lockNow">Verrouiller cet appareil</button>
+    <button type="button" class="btn btn-ghost" data-close>Annuler</button>
+    <button class="btn btn-primary">Enregistrer</button>
+  </div>
+</form></dialog>
+
+<script>
+const PRIOS=['Indispensable','Probable','Peut-être','Idée'];
+const TABS=['fait','todo','photos','fiche'];
+const LS_CFG='3kgt-cfg',LS_KEY='3kgt-key';
+
+let data={fait:[],todo:[],photos:[]},fiche={title:['',''],kicker:'',sub:'',kmBase:0,tags:[],sections:[]},tab=localStorage.getItem('3kgt-tab')||'fait',q='',editing=null;
+let key=null,vault=null,ref=null,files=[];
+const cfg=loadCfg();
+const $=s=>document.querySelector(s);
+
+function loadCfg(){
+  let c={};try{c=JSON.parse(localStorage.getItem(LS_CFG))||{}}catch{}
+  // lien d'installation …/#token=xxx : enregistre le token puis l'efface de l'URL
+  const t=new URLSearchParams(location.hash.slice(1)).get('token');
+  if(t){c.token=t;localStorage.setItem(LS_CFG,JSON.stringify(c));history.replaceState(null,'',location.pathname)}
+  return {owner:'johnboule',repo:'3KGT_LALIST',branch:'main',...c};
+}
+const online=()=>!!(cfg.owner&&cfg.repo&&cfg.token);
+let shas={}; // chemin dans le repo -> sha du fichier, requis par GitHub pour modifier/supprimer
+
+// ---------- encodage ----------
+const te=new TextEncoder(),td=new TextDecoder();
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const norm=s=>String(s??'').normalize('NFD').replace(/\p{Diacritic}/gu,'').toLowerCase();
+const b64=u8=>{let o='';for(let i=0;i<u8.length;i+=32768)o+=String.fromCharCode(...u8.subarray(i,i+32768));return btoa(o)};
+const unb64=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
+const rid=()=>crypto.randomUUID().replace(/-/g,'');
+const today=()=>new Date().toLocaleDateString('sv');
+const fmtD=d=>d?new Date(d+'T00:00').toLocaleDateString('fr-FR'):'';
+const fmtKm=k=>k?Number(k).toLocaleString('fr-FR')+' km':'';
+console.assert(b64(te.encode('é'))==='w6k=','b64 utf8');
+console.assert(td.decode(unb64(b64(te.encode('é🚗'))))==='é🚗','b64 aller-retour');
+console.assert(norm('Électrique')==='electrique','norm');
+
+// ---------- chiffrement ----------
+// AES-256-GCM, clé dérivée du mot de passe par PBKDF2-SHA256 (itérations dans vault.json).
+// Fichier chiffré = iv (12 octets) + texte chiffré. Rien de lisible dans le repo, même les noms de fichiers sont aléatoires.
+async function deriveKey(pw){
+  const base=await crypto.subtle.importKey('raw',te.encode(pw),'PBKDF2',false,['deriveKey']);
+  return crypto.subtle.deriveKey({name:'PBKDF2',salt:unb64(vault.salt),iterations:vault.iter,hash:'SHA-256'},base,{name:'AES-GCM',length:256},true,['encrypt','decrypt']);
+}
+async function seal(bytes){
+  const iv=crypto.getRandomValues(new Uint8Array(12)),ct=new Uint8Array(await crypto.subtle.encrypt({name:'AES-GCM',iv},key,bytes));
+  const out=new Uint8Array(12+ct.length);out.set(iv);out.set(ct,12);return out;
+}
+const unseal=async u8=>new Uint8Array(await crypto.subtle.decrypt({name:'AES-GCM',iv:u8.subarray(0,12)},key,u8.subarray(12)));
+const keyOk=async()=>{try{return td.decode(await unseal(unb64(vault.check)))==='3kgt'}catch{return false}};
+
+// ---------- GitHub ----------
+const enc=p=>p.split('/').map(encodeURIComponent).join('/');
+async function api(p,opt={}){
+  const r=await fetch(`https://api.github.com/repos/${cfg.owner}/${cfg.repo}/${p}`,{cache:'no-store',...opt,
+    headers:{Accept:'application/vnd.github+json',...(cfg.token&&{Authorization:`Bearer ${cfg.token}`})}});
+  if(r.status===409||(r.status===422&&opt.method))throw new Error('fiche modifiée depuis un autre appareil, recharge la page');
+  if(r.status===401)throw new Error('token refusé (expiré ou révoqué), change-le dans ⚙');
+  if(!r.ok)throw new Error(`GitHub ${r.status} ${(await r.json().catch(()=>({}))).message||''}`);
+  return r.json();
+}
+const raw=(r,p)=>`https://raw.githubusercontent.com/${cfg.owner}/${cfg.repo}/${r}/${enc(p)}`;
+const getBytes=async(r,p)=>{const x=await fetch(raw(r,p));if(!x.ok)throw new Error(p+' '+x.status);return new Uint8Array(await x.arrayBuffer())};
+// message de commit volontairement neutre : l'historique public ne doit rien révéler
+async function putBytes(path,bytes){
+  const r=await api('contents/'+enc(path),{method:'PUT',body:JSON.stringify({message:'maj',content:b64(await seal(bytes)),branch:cfg.branch,...(shas[path]&&{sha:shas[path]})})});
+  shas[path]=r.content.sha;
+}
+const pad=b=>{const o=new Uint8Array(Math.ceil((b.length+1)/1024)*1024).fill(32);o.set(b);return o}; // espaces finaux, ignorés par JSON.parse
+console.assert(pad(new Uint8Array(1)).length===1024&&pad(new Uint8Array(1024)).length===2048,'pad');
+const saveJson=(path,o)=>{const {id,...clean}=o;return putBytes(path,pad(te.encode(JSON.stringify(clean))))};
+async function removeFile(path){
+  await api('contents/'+enc(path),{method:'DELETE',body:JSON.stringify({message:'maj',sha:shas[path],branch:cfg.branch})});
+  delete shas[path];
+}
+const imgCache={};
+const imgUrl=p=>imgCache[p.img]||=getBytes(cfg.branch,p.img).then(unseal).then(b=>URL.createObjectURL(new Blob([b],{type:'image/jpeg'})));
+
+function setStatus(t,err){const s=$(document.body.classList.contains('locked')?'#lockMsg':'#status');s.textContent=t;s.className=err?'mb-0 err':'mb-0'}
+
+// ---------- chargement ----------
+// 2 appels API (dernier commit + arborescence), puis les fichiers via raw figé sur ce commit (jamais de cache périmé).
+async function boot(){
+  setStatus('Lecture du repo…');
+  try{
+    ref=(await api('commits/'+encodeURIComponent(cfg.branch))).sha;
+    const tree=(await api(`git/trees/${ref}?recursive=1`)).tree.filter(f=>f.type==='blob');
+    shas=Object.fromEntries(tree.map(f=>[f.path,f.sha]));
+    files=tree.filter(f=>/^data\/[^/]+\.bin$/.test(f.path)).map(f=>f.path);
+    vault=JSON.parse(td.decode(await getBytes(ref,'vault.json')));
+  }catch(e){return setStatus('Lecture du repo impossible : '+e.message,true)}
+  const saved=localStorage.getItem(LS_KEY);
+  if(saved){key=await crypto.subtle.importKey('raw',unb64(saved),'AES-GCM',true,['encrypt','decrypt']);if(await keyOk())return unlocked()}
+  key=null;setStatus('');$('#pw').focus();
+}
+
+$('#lock').addEventListener('submit',async e=>{
+  e.preventDefault();const btn=$('#unlockBtn');
+  if(!vault)return boot(); // le repo n'a pas encore été lu : on réessaie
+  btn.disabled=true;btn.textContent='Vérification…';
+  try{
+    key=await deriveKey($('#pw').value);
+    if(await keyOk()){
+      if($('#remember').checked)localStorage.setItem(LS_KEY,b64(new Uint8Array(await crypto.subtle.exportKey('raw',key))));
+      $('#pw').value='';unlocked();
+    }else{key=null;setStatus('Mot de passe incorrect',true);$('#pw').select()}
+  }catch(err){key=null;setStatus('Erreur : '+err.message,true)}
+  finally{btn.disabled=false;btn.textContent='Déverrouiller'}
+});
+$('#lockNow').onclick=()=>{localStorage.removeItem(LS_KEY);location.reload()};
+
+async function unlocked(){
+  document.body.classList.remove('locked');setStatus('Déchiffrement…');
+  const next={fait:[],todo:[],photos:[]};let bad=0;
+  await Promise.all([
+    getBytes(ref,'fiche.bin').then(unseal).then(b=>fiche=JSON.parse(td.decode(b))).catch(()=>bad++),
+    ...files.map(p=>getBytes(ref,p).then(unseal).then(b=>{const o=JSON.parse(td.decode(b));next[o.kind]?.push({...o,id:p})}).catch(()=>bad++))
+  ]);
+  data=next;
+  [$('#t1').textContent,$('#t2').textContent]=fiche.title;$('#kicker').textContent=fiche.kicker;document.title=fiche.title.join(' ');
+  chips($('#tagChips'),'ti');chips($('#tagChips2'),'tp');
+  setStatus(bad?`${bad} fichier(s) illisible(s)`:online()?'À jour avec le repo ✓':'Lecture seule — ajoute ton token dans ⚙ pour modifier',!!bad);
+  render(true);
+}
+
+async function run(msg,fn){
+  if(!online()){setStatus('Ajoute ton token dans ⚙ pour modifier',true);return false}
+  setStatus('Chiffrement et envoi…');
+  try{await fn();setStatus('Enregistré ✓ — '+msg)}
+  catch(e){setStatus('Erreur : '+e.message,true);render();return false}
+  render();return true;
+}
+const upsert=(list,it)=>{const i=list.findIndex(x=>x.id===it.id);i<0?list.push(it):list[i]=it};
+const drop=(list,id)=>list.splice(0,list.length,...list.filter(x=>x.id!==id));
+
+// ---------- rendu ----------
+const hay=o=>norm([o.titre,o.notes,o.legende,o.prio,o.date,fmtD(o.date),o.deadline,fmtD(o.deadline),o.km,...(o.tags||[])].join(' '));
+const words=()=>norm(q).split(/\s+/).filter(Boolean);
+const hit=o=>words().every(w=>hay(o).includes(w));
+const ficheHit=s=>words().every(w=>norm(s.t+' '+s.l.join(' ').replace(/<[^>]+>/g,'')).includes(w));
+
+const tagsHtml=t=>(t||[]).map(x=>`<button class="badge rounded-pill tag" data-tag="${esc(x)}">${esc(x)}</button>`).join('');
+const sortFait=l=>[...l].sort((a,b)=>(b.date||'').localeCompare(a.date||'')||(b.km||0)-(a.km||0));
+const sortTodo=l=>[...l].sort((a,b)=>PRIOS.indexOf(a.prio)-PRIOS.indexOf(b.prio)||(a.deadline||'9').localeCompare(b.deadline||'9'));
+const foot=(kind,o)=>`<div class="d-flex justify-content-between align-items-end gap-2 flex-wrap mt-2"><div class="d-flex flex-wrap gap-1">${tagsHtml(o.tags)}</div><button class="btn btn-link btn-sm p-0 edit-only" data-edit="${kind}:${esc(o.id)}">Modifier</button></div>`;
+
+const cardFait=(o,i)=>`<article class="glass item" style="--i:${i}">
+  <div class="meta">${[fmtD(o.date),fmtKm(o.km)].filter(Boolean).map(esc).join('<span>·</span>')||'—'}</div>
+  <h3>${esc(o.titre)}</h3>${o.notes?`<p class="notes">${esc(o.notes)}</p>`:''}${foot('fait',o)}</article>`;
+
+function cardTodo(o,i){
+  let dl='';
+  if(o.deadline){const j=Math.round((new Date(o.deadline+'T00:00')-new Date(today()+'T00:00'))/864e5);
+    dl=`<span class="${j<0?'late':''}">avant le ${fmtD(o.deadline)} · ${j<0?`retard ${-j} j`:j===0?'aujourd\'hui':`J-${j}`}</span>`}
+  return `<article class="glass item" style="--i:${i}">
+  <div class="meta"><span class="prio p-${esc(o.prio)}">${esc(o.prio)}</span>${dl}</div>
+  <h3>${esc(o.titre)}</h3>${o.notes?`<p class="notes">${esc(o.notes)}</p>`:''}${foot('todo',o)}</article>`}
+
+// shortcut: toutes les photos affichées sont téléchargées + déchiffrées d'un coup ; passer à un IntersectionObserver au-delà de ~100 photos
+const gridPhotos=l=>`<div class="row row-cols-2 row-cols-sm-3 row-cols-md-4 g-2">${[...l].sort((a,b)=>(b.date||'').localeCompare(a.date||'')).map((p,i)=>`<div class="col"><button class="ph" style="--i:${i}" data-photo="${esc(p.id)}"><img data-img="${esc(p.id)}" alt="${esc(p.legende)}"><span>${esc(p.legende||fmtD(p.date))}</span></button></div>`).join('')}</div>`;
+// les sections de la fiche viennent du fichier chiffré écrit par le propriétaire : <b> autorisé
+const ficheHtml=l=>l.map((s,i)=>`<section class="glass item fiche" style="--i:${i}"><h3>${esc(s.t)}</h3><ul>${s.l.map(x=>`<li>${x}</li>`).join('')}</ul></section>`).join('');
+
+function render(anim){
+  document.body.classList.toggle('ro',!online());
+  $('#subTxt').textContent=fiche.sub;
+  $('#km').textContent=fmtKm(Math.max(fiche.kmBase||0,...data.fait.map(f=>+f.km||0)));
+  const F=data.fait.filter(hit),T=data.todo.filter(hit),P=data.photos.filter(hit),S=fiche.sections.filter(ficheHit);
+  $('#n-fait').textContent=F.length;$('#n-todo').textContent=T.length;$('#n-photos').textContent=P.length;
+  document.querySelectorAll('.seg button').forEach(b=>!q&&b.dataset.tab===tab?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current'));
+  $('.seg').style.setProperty('--i',TABS.indexOf(tab));$('.seg').classList.toggle('none',!!q);
+  $('#fab').hidden=tab==='fiche'||!!q;
+  let h='';
+  if(q){ // recherche : tout ce qui correspond, toutes rubriques confondues
+    if(F.length)h+=`<h2>Fait</h2>`+sortFait(F).map(cardFait).join('');
+    if(T.length)h+=`<h2>À faire</h2>`+sortTodo(T).map(cardTodo).join('');
+    if(P.length)h+=`<h2>Photos</h2>`+gridPhotos(P);
+    if(S.length)h+=`<h2>Fiche</h2>`+ficheHtml(S);
+    h||=`<p class="empty">Rien pour « ${esc(q)} »</p>`;
+  }else if(tab==='fait')h=F.length?sortFait(F).map(cardFait).join(''):'<p class="empty">Aucune intervention notée.</p>';
+  else if(tab==='todo')h=T.length?sortTodo(T).map(cardTodo).join(''):'<p class="empty">Rien à faire. Vraiment ?</p>';
+  else if(tab==='photos')h=P.length?gridPhotos(P):'<p class="empty">Pas encore de photos.</p>';
+  else h=ficheHtml(fiche.sections);
+  const m=$('#main');m.classList.toggle('anim',!!anim);m.innerHTML=h;
+  m.querySelectorAll('img[data-img]').forEach(el=>imgUrl(data.photos.find(p=>p.id===el.dataset.img)).then(u=>el.src=u).catch(()=>el.alt='illisible'));
+}
+
+// ---------- formulaires ----------
+const chips=(el,p)=>el.innerHTML=fiche.tags.map((t,i)=>`<input type="checkbox" class="btn-check" id="${p}${i}" name="tags" value="${t}" autocomplete="off"><label class="btn" for="${p}${i}">${t}</label>`).join('');
+$('#i-prio').innerHTML=PRIOS.map(p=>`<option>${p}</option>`).join('');
+document.querySelectorAll('[data-close]').forEach(b=>b.onclick=()=>b.closest('dialog').close());
+
+function openItem(kind,id,prefill){
+  const f=$('#fItem'),o=prefill||(id&&data[kind].find(x=>x.id===id))||{};
+  editing={kind,id:id||null,fromTodo:prefill?.fromTodo||null};
+  f.reset();
+  $('#fItemTitle').textContent=(id?'Modifier':'Ajouter')+(kind==='fait'?' une intervention':' un projet / une idée');
+  f.querySelectorAll('[data-kind]').forEach(e=>e.hidden=e.dataset.kind!==kind);
+  f.titre.value=o.titre||'';f.notes.value=o.notes||'';
+  f.date.value=o.date||(kind==='fait'?today():'');f.km.value=o.km||'';
+  f.prio.value=o.prio||'Probable';f.deadline.value=o.deadline||'';
+  f.querySelectorAll('[name=tags]').forEach(c=>c.checked=(o.tags||[]).includes(c.value));
+  $('#del').hidden=!id;$('#done').hidden=kind!=='todo'||!id;
+  $('#dlgItem').showModal();
+}
+
+$('#fItem').addEventListener('submit',async e=>{
+  e.preventDefault();const f=e.target,{kind,id,fromTodo}=editing;
+  const it={id:id||`data/${rid()}.bin`,kind,titre:f.titre.value.trim(),notes:f.notes.value.trim(),tags:[...f.querySelectorAll('[name=tags]:checked')].map(c=>c.value)};
+  if(kind==='fait')Object.assign(it,{date:f.date.value,km:f.km.value});
+  else Object.assign(it,{prio:f.prio.value,deadline:f.deadline.value});
+  $('#save').disabled=true;
+  const ok=await run(fromTodo?'passé en fait':id?'modifié':'ajouté',async()=>{
+    await saveJson(it.id,it);upsert(data[kind],it);
+    if(fromTodo){await removeFile(fromTodo);drop(data.todo,fromTodo)}
+  });
+  $('#save').disabled=false;if(ok)$('#dlgItem').close();
+});
+$('#del').onclick=async()=>{
+  const {kind,id}=editing,o=data[kind].find(x=>x.id===id);
+  if(!confirm(`Supprimer « ${o.titre} » ?`))return;
+  if(await run('supprimé',async()=>{await removeFile(id);drop(data[kind],id)}))$('#dlgItem').close();
+};
+$('#done').onclick=()=>{
+  const o=data.todo.find(x=>x.id===editing.id);$('#dlgItem').close();
+  openItem('fait',null,{titre:o.titre,notes:o.notes,tags:o.tags,fromTodo:o.id});
+};
+
+function resize(file,max=1600){return new Promise((ok,ko)=>{
+  const img=new Image();
+  img.onload=()=>{const s=Math.min(1,max/Math.max(img.width,img.height)),c=document.createElement('canvas');
+    c.width=Math.round(img.width*s);c.height=Math.round(img.height*s);c.getContext('2d').drawImage(img,0,0,c.width,c.height);
+    URL.revokeObjectURL(img.src);c.toBlob(b=>b?b.arrayBuffer().then(a=>ok(new Uint8Array(a))):ko(new Error('conversion impossible')),'image/jpeg',.82)};
+  img.onerror=()=>ko(new Error('image illisible : '+file.name));img.src=URL.createObjectURL(file)})}
+
+$('#fPhoto').addEventListener('submit',async e=>{
+  e.preventDefault();const f=e.target,btn=f.querySelector('.btn-primary'),list=[...f.files.files];
+  btn.disabled=true;
+  // chaque photo = image chiffrée data/<a>.bin + sa fiche chiffrée data/<b>.bin
+  // shortcut: si la fiche échoue après l'envoi de l'image, l'image reste orpheline dans data/ (invisible, à nettoyer à la main)
+  const ok=await run(`${list.length} photo(s)`,async()=>{
+    for(const [i,file] of list.entries()){
+      setStatus(`Chiffrement et envoi ${i+1}/${list.length}…`);
+      const p={id:`data/${rid()}.bin`,kind:'photos',img:`data/${rid()}.bin`,legende:f.legende.value.trim(),date:f.date.value,tags:[...f.querySelectorAll('[name=tags]:checked')].map(c=>c.value)};
+      const bytes=await resize(file);
+      await putBytes(p.img,bytes);imgCache[p.img]=Promise.resolve(URL.createObjectURL(new Blob([bytes],{type:'image/jpeg'})));
+      await saveJson(p.id,p);data.photos.push(p);
+    }
+  });
+  btn.disabled=false;if(ok)$('#dlgPhoto').close();
+});
+
+let viewing=null;
+function openPhoto(id){
+  viewing=data.photos.find(p=>p.id===id);
+  $('#vImg').removeAttribute('src');imgUrl(viewing).then(u=>$('#vImg').src=u);$('#vImg').alt=viewing.legende||'';
+  $('#vTxt').innerHTML=[esc(viewing.legende),esc(fmtD(viewing.date)),tagsHtml(viewing.tags)].filter(Boolean).join(' · ');
+  $('#viewer').showModal();
+}
+$('#vDel').onclick=async()=>{
+  if(!confirm('Supprimer cette photo ?'))return;const p=viewing;
+  if(await run('photo supprimée',async()=>{await removeFile(p.id);drop(data.photos,p.id);await removeFile(p.img)}))$('#viewer').close();
+};
+
+$('#openCfg').onclick=()=>{const f=$('#fCfg');for(const k of ['owner','repo','branch','token'])f[k].value=cfg[k]||'';$('#dlgCfg').showModal()};
+$('#fCfg').addEventListener('submit',e=>{
+  const f=e.target;for(const k of ['owner','repo','branch','token'])cfg[k]=f[k].value.trim();cfg.branch||='main';
+  localStorage.setItem(LS_CFG,JSON.stringify(cfg));location.reload();
+});
+
+// ---------- navigation ----------
+$('.seg').onclick=e=>{const b=e.target.closest('[data-tab]');if(!b)return;
+  tab=b.dataset.tab;localStorage.setItem('3kgt-tab',tab);q='';$('#q').value='';render(true);scrollTo(0,0)};
+$('#q').oninput=e=>{q=e.target.value.trim();render()};
+$('#fab').onclick=()=>tab==='photos'?($('#fPhoto').reset(),$('#fPhoto').date.value=today(),$('#dlgPhoto').showModal()):openItem(tab);
+document.body.addEventListener('click',e=>{
+  const t=e.target.closest('[data-tag],[data-edit],[data-photo]');if(!t)return;
+  if(t.dataset.tag){q=t.dataset.tag;$('#q').value=q;e.target.closest('dialog')?.close();render();scrollTo(0,0)}
+  else if(t.dataset.edit){const [k,id]=t.dataset.edit.split(':');openItem(k,id)}
+  else openPhoto(t.dataset.photo);
+});
+boot();
+</script>
+</body>
+</html>
