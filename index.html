@@ -52,6 +52,17 @@ h1 em{font-family:var(--serif);color:var(--pink);font-weight:400}
 #status.err{color:var(--pink)}
 .icon-btn{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;color:var(--muted);font-size:20px;padding:0}
 .icon-btn:hover{color:var(--text)}
+/* en-tête : titre | voiture | ⚙ ; sur téléphone la voiture passe sous le titre */
+.hgrid{display:grid;grid-template-columns:1fr auto;gap:6px 12px;align-items:start}
+#openCfg{grid-column:-2;grid-row:1}
+.car-wrap{grid-column:1/-1;filter:drop-shadow(0 0 14px rgba(184,59,69,.35))}
+/* le dessin sert de masque : ses traits sont « peints » par un dégradé de la palette, avec un reflet qui balaie la carrosserie */
+.car{aspect-ratio:1400/432;width:100%;opacity:.9;
+  background:linear-gradient(100deg,var(--line) 0%,var(--muted) 34%,var(--pink) 47%,#fff 50%,var(--pink) 53%,var(--muted) 66%,var(--line) 100%) 100% 0/300% 100%;
+  -webkit-mask:var(--car) center/contain no-repeat;mask:var(--car) center/contain no-repeat;
+  animation:sweep 10s var(--ease-in-out-3) .6s infinite}
+@keyframes sweep{0%{background-position:100% 0}40%,100%{background-position:0 0}}
+@media (min-width:720px){.hgrid{grid-template-columns:auto 1fr auto}.car-wrap{grid-column:2;grid-row:1;align-self:end;padding-left:12px}}
 
 /* barre flottante : recherche + contrôle segmenté */
 .bar{position:sticky;top:0;z-index:5;padding-top:max(10px,env(safe-area-inset-top))}
@@ -178,12 +189,13 @@ body:not(.locked) #lock{display:none}
 <div class="fx" aria-hidden="true"></div>
 
 <header class="container-md pt-4 pb-2">
-  <div class="d-flex justify-content-between align-items-start gap-3">
+  <div class="hgrid">
     <div>
       <p class="kicker mb-2" id="kicker"></p>
       <h1 class="mb-2"><span id="t1"></span> <em id="t2"></em></h1>
       <p class="sub text-secondary small mb-1" id="sub"><span id="subTxt"></span> · <b id="km"></b></p>
     </div>
+    <div class="car-wrap" hidden aria-hidden="true"><div class="car" id="car"></div></div>
     <button class="btn glass icon-btn mt-1" id="openCfg" aria-label="Réglages GitHub">⚙</button>
   </div>
   <p id="status" class="mb-0" role="status" aria-live="polite"></p>
@@ -405,6 +417,8 @@ async function unlocked(){
   document.body.classList.remove('locked');setStatus('Déchiffrement…');
   const next={fait:[],todo:[],photos:[]};let bad=0;
   await Promise.all([
+    // dessin de la voiture, chiffré lui aussi (il trahirait le modèle) ; absent = pas de dessin
+    getBytes(ref,'car.bin').then(unseal).then(b=>{$('#car').style.setProperty('--car',`url(${URL.createObjectURL(new Blob([b],{type:'image/png'}))})`);$('.car-wrap').hidden=false}).catch(()=>{}),
     getBytes(ref,'fiche.bin').then(unseal).then(b=>fiche={...fiche,...JSON.parse(td.decode(b))}).catch(()=>bad++),
     ...files.map(p=>getBytes(ref,p).then(unseal).then(b=>{const o=JSON.parse(td.decode(b));next[o.kind]?.push({...o,id:p})}).catch(()=>bad++))
   ]);
