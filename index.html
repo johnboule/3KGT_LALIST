@@ -605,10 +605,10 @@ $('#fItem').addEventListener('submit',async e=>{
   it.files=[...editing.keep];
   $('#save').disabled=true;
   const ok=await run(fromTodo?'passé en fait':id?'modifié':'ajouté',async()=>{
-    // chaque document = data/<id>.bin chiffré ; son nom et son type ne sont que dans la fiche (chiffrée)
+    // chaque document = files/<id>.bin chiffré (hors de data/, que le chargement lit en entier) ; son nom et son type ne sont que dans la fiche (chiffrée)
     for(const [i,file] of add.entries()){
       setStatus(`Chiffrement et envoi du fichier ${i+1}/${add.length}…`);
-      const path=`data/${rid()}.bin`;await putBytes(path,new Uint8Array(await file.arrayBuffer()));
+      const path=`files/${rid()}.bin`;await putBytes(path,new Uint8Array(await file.arrayBuffer()));
       it.files.push({path,name:file.name,type:file.type,size:file.size});
     }
     await saveJson(it.id,it);upsert(data[kind],it);
@@ -656,7 +656,7 @@ $('#fPhoto').addEventListener('submit',async e=>{
   const ok=await run(`${list.length} photo(s)`,async()=>{
     for(const [i,file] of list.entries()){
       setStatus(`Chiffrement et envoi ${i+1}/${list.length}…`);
-      const p={id:`data/${rid()}.bin`,kind:'photos',img:`data/${rid()}.bin`,legende:f.legende.value.trim(),date:f.date.value,tags:[...f.querySelectorAll('[name=tags]:checked')].map(c=>c.value)};
+      const p={id:`data/${rid()}.bin`,kind:'photos',img:`files/${rid()}.bin`,legende:f.legende.value.trim(),date:f.date.value,tags:[...f.querySelectorAll('[name=tags]:checked')].map(c=>c.value)};
       const bytes=await resize(file);
       await putBytes(p.img,bytes);imgCache[p.img]=Promise.resolve(URL.createObjectURL(new Blob([bytes],{type:'image/jpeg'})));
       await saveJson(p.id,p);data.photos.push(p);
