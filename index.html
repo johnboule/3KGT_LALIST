@@ -217,7 +217,7 @@ body:not(.locked) #lock{display:none}
 </div>
 
 <main class="container-md pt-3" id="main"></main>
-<button class="fab edit-only" id="fab" aria-label="Ajouter">+</button>
+<button class="fab" id="fab" aria-label="Ajouter">+</button>
 
 <!-- Fait / À faire -->
 <dialog id="dlgItem" class="glass"><form method="dialog" id="fItem">
@@ -271,6 +271,7 @@ body:not(.locked) #lock{display:none}
 <!-- Réglages -->
 <dialog id="dlgCfg" class="glass"><form method="dialog" id="fCfg">
   <h3>Synchronisation GitHub</h3>
+  <p class="small late" id="cfgNeed" hidden>Pour ajouter ou modifier depuis cet appareil, colle ton token ci-dessous (une seule fois, il reste enregistré ici).</p>
   <p class="small text-secondary">Le site relit le repo à chaque ouverture. Pour ajouter / modifier, il faut un token : chaque fiche est chiffrée puis envoyée dans <code>data/</code>.</p>
   <div class="row g-2 mb-3">
     <div class="col-sm-6"><label class="form-label" for="c-owner">Utilisateur</label><input class="form-control" id="c-owner" name="owner"></div>
@@ -662,7 +663,11 @@ $('#vDel').onclick=async()=>{
   if(await run('photo supprimée',async()=>{await removeFile(p.id);drop(data.photos,p.id);await removeFile(p.img)}))$('#viewer').close();
 };
 
-$('#openCfg').onclick=()=>{const f=$('#fCfg');for(const k of ['owner','repo','branch','token'])f[k].value=cfg[k]||'';$('#dlgCfg').showModal()};
+function openCfg(needToken){
+  const f=$('#fCfg');for(const k of ['owner','repo','branch','token'])f[k].value=cfg[k]||'';
+  $('#cfgNeed').hidden=!needToken;$('#dlgCfg').showModal();if(needToken)f.token.focus();
+}
+$('#openCfg').onclick=()=>openCfg(false);
 $('#fCfg').addEventListener('submit',e=>{
   const f=e.target;for(const k of ['owner','repo','branch','token'])cfg[k]=f[k].value.trim();cfg.branch||='main';
   localStorage.setItem(LS_CFG,JSON.stringify(cfg));location.reload();
@@ -673,7 +678,8 @@ $('.seg').onclick=e=>{const b=e.target.closest('[data-tab]');if(!b)return;
   tab=b.dataset.tab;localStorage.setItem('3kgt-tab',tab);q='';$('#q').value='';day=null;render(true);scrollTo(0,0)};
 $('#q').oninput=e=>{q=e.target.value.trim();render()};
 // le + reprend le jour choisi dans le calendrier
-$('#fab').onclick=()=>tab==='photos'?($('#fPhoto').reset(),$('#fPhoto').date.value=today(),$('#dlgPhoto').showModal()):openItem(tab,null,tab==='fait'&&day?{date:day}:null);
+// sans token sur cet appareil, le + mène aux réglages au lieu de disparaître
+$('#fab').onclick=()=>!online()?openCfg(true):tab==='photos'?($('#fPhoto').reset(),$('#fPhoto').date.value=today(),$('#dlgPhoto').showModal()):openItem(tab,null,tab==='fait'&&day?{date:day}:null);
 $('#main').addEventListener('click',e=>{
   const y=e.target.closest('[data-year]'),d=e.target.closest('[data-day]');
   if(y){year=+y.dataset.year;day=null;try{localStorage.setItem('3kgt-year',year)}catch{}render(true)}
